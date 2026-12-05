@@ -8,8 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Notas</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-v2-192.png">
-<link rel="apple-touch-icon" href="icon-v2-192.png">
+<link rel="icon" href="icon-v3-192.png">
+<link rel="apple-touch-icon" href="icon-v3-192.png">
 <style>
 /* ================= Tema ================= */
 :root{
@@ -566,12 +566,80 @@ body.resizing .listpane,body.resizing .sidebar,body.resizing .editorpane{transit
 @media (prefers-color-scheme:dark){:root[data-theme="auto"] .side-scroll .row:not(.active):hover{background:rgba(255,255,255,.035)}}
 @media (pointer:coarse){.side-scroll .row{min-height:42px}}
 
+
+/* ================= v2.0 — visual de vidro (inspirado no One UI 9 e nos rumores do One UI 10) =================
+   vidro fosco onde algo flutua sobre o conteúdo, pílula flutuante no celular, cartões com mais respiro,
+   movimento de mola e um brilho laranja suave no fundo */
+:root{
+  --glass:rgba(255,255,255,.66); --glass-strong:rgba(255,255,255,.8); --glass-line:rgba(255,255,255,.7);
+  --glass-blur:blur(22px) saturate(1.8);
+  --glow1:rgba(243,154,79,.16); --glow2:rgba(255,190,120,.12);
+  --spring:linear(0,.006,.025 2.8%,.101 6.1%,.539 18.9%,.721 25.3%,.849 31.5%,.937 38.1%,.968 41.8%,.991 45.7%,1.006 50.1%,1.015 55%,1.017 63.9%,1.001 85.9%,1);
+  --dur-spring:520ms;
+}
+:root[data-theme="dark"]{--glass:rgba(30,30,36,.62);--glass-strong:rgba(34,34,40,.78);--glass-line:rgba(255,255,255,.09);--glow1:rgba(243,154,79,.13);--glow2:rgba(243,120,60,.07)}
+@media (prefers-color-scheme:dark){:root[data-theme="auto"]{--glass:rgba(30,30,36,.62);--glass-strong:rgba(34,34,40,.78);--glass-line:rgba(255,255,255,.09);--glow1:rgba(243,154,79,.13);--glow2:rgba(243,120,60,.07)}}
+:root.no-motion,:root{}
+@media (prefers-reduced-motion:reduce){:root{--dur-spring:1ms}}
+:root.no-motion{--dur-spring:1ms}
+
+/* fundo com brilho */
+#app{background:radial-gradient(900px 620px at 105% -8%,var(--glow1),transparent 62%),radial-gradient(760px 560px at -12% 108%,var(--glow2),transparent 60%),var(--bg)}
+.sidebar,.listpane{background:transparent}
+
+/* cartões flutuantes */
+.note-item{border-radius:18px;padding:14px 16px;margin-bottom:10px;transition:background var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease),opacity var(--dur-fast),transform var(--dur-spring) var(--spring)}
+.note-item:hover{transform:translateY(-2px)}
+.note-item:active{transform:scale(.975);transition-duration:120ms}
+.search{border-radius:14px;background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:inset 0 0 0 1px var(--glass-line)}
+.chip{transition:transform var(--dur-spring) var(--spring),background var(--dur-fast)}
+
+/* barra de formatação: vidro flutuante, o texto passa por baixo */
+.toolbar{top:6px;margin:0 -8px 10px;padding:5px 6px;border-radius:16px;border-bottom:0;background:var(--glass-strong);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:inset 0 0 0 1px var(--glass-line),0 6px 20px rgba(0,0,0,.08)}
+
+/* menus, janelas e avisos de vidro, abrindo com mola */
+.popmenu,.modal{background:var(--glass-strong);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.popmenu{animation:menuIn var(--dur-spring) var(--spring)}
+.modal{animation:popIn var(--dur-spring) var(--spring)}
+.overlay{-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2)}
+
+/* pílula flutuante (celular) */
+.dock{display:none}
+@media (max-width:860px){
+  .fab{display:none}
+  .menu-btn{display:none}
+  .dock{display:flex;align-items:center;gap:4px;position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;
+    padding:6px;border-radius:999px;background:var(--glass-strong);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+    box-shadow:inset 0 0 0 1px var(--glass-line),0 10px 30px rgba(0,0,0,.18);transition:transform var(--dur-spring) var(--spring),opacity var(--dur)}
+  body.selecting .dock,body.drawer-open .dock,body.note-open .dock{transform:translate(-50%,160%);opacity:0;pointer-events:none}
+  .dock-btn{width:52px;height:48px;border-radius:999px;display:grid;place-items:center;color:var(--text);transition:background var(--dur-fast),transform var(--dur-spring) var(--spring)}
+  .dock-btn:active{background:var(--hover);transform:scale(.9);transition-duration:100ms}
+  .dock-new{width:64px;height:48px;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:#fff;box-shadow:0 6px 18px rgba(231,128,47,.42);
+    transition:transform var(--dur-spring) var(--spring)}
+  .dock-new:active{transform:scale(.9);transition-duration:100ms}
+  .dock-new .icon{width:26px;height:26px;stroke-width:2.3}
+  .list-scroll{padding-bottom:120px}
+  .sidebar{background:var(--glass-strong);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);transition:transform var(--dur-spring) var(--spring)}
+  .editorpane{transition:transform var(--dur-spring) var(--spring)}
+  /* nota abrindo a partir do cartão */
+  .editorpane.from-card{transform:none;transition:none}
+  body.note-open .editorpane.from-card{animation:cardGrow 480ms var(--spring) both}
+  body.note-closing .editorpane.from-card{animation:cardShrink 300ms var(--ease-in) both}
+  body.note-open .listpane{transform:scale(.96);filter:brightness(.7);transition:transform var(--dur-spring) var(--spring),filter var(--dur)}
+  .toolbar{margin:0 -6px 10px}
+}
+@keyframes cardGrow{from{clip-path:inset(var(--ct) var(--cr) var(--cb) var(--cl) round 18px);opacity:.4}to{clip-path:inset(0 0 0 0 round 0);opacity:1}}
+@keyframes cardShrink{from{clip-path:inset(0 0 0 0 round 0);opacity:1}to{clip-path:inset(var(--ct) var(--cr) var(--cb) var(--cl) round 18px);opacity:0}}
+
+@media (min-width:861px){.editorpane{background:color-mix(in srgb,var(--pane) 84%,transparent)}}
+
 </style>
 </head>
 <body>
 <div id="app">
   <aside class="sidebar" id="sidebar">
-    <div class="brand"><img class="logo" src="icon-v2-192.png" alt="">Notas</div>
+    <div class="brand"><img class="logo" src="icon-v3-192.png" alt="">Notas</div>
     <div class="side-scroll">
       <div id="nav"></div>
       <div class="sec-head" data-drop-folder="__root"><span>Pastas</span><button class="btn-i" id="btn-new-folder" title="Nova pasta" data-icon="folderPlus"></button></div>
@@ -604,6 +672,11 @@ body.resizing .listpane,body.resizing .sidebar,body.resizing .editorpane{transit
     <div class="chips" id="chips"></div>
     <div class="list-scroll" id="list"></div>
     <button class="fab" id="fab" aria-label="Nova nota" data-icon="plus"></button>
+    <nav class="dock" id="dock" aria-label="Ações">
+      <button class="dock-btn" id="dock-menu" title="Pastas" data-icon="menu"></button>
+      <button class="dock-btn" id="dock-search" title="Pesquisar" data-icon="search"></button>
+      <button class="dock-new" id="dock-new" title="Nova nota" data-icon="plus"></button>
+    </nav>
   </section>
 
   <section class="editorpane" id="editor"></section>
@@ -918,7 +991,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.13';
+const APP_VERSION = '2.0';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -1515,10 +1588,21 @@ function openNote(id, opt = {}) {
   for (const el of $$('#list .note-item')) el.classList.toggle('active', el.dataset.id === id);
   renderEditor({ anim: !isMobile() });
   if (isMobile() && !document.body.classList.contains('note-open')) {
+    cardOrigin(id);
     document.body.classList.add('note-open');
     history.pushState({ note: id }, '');
   }
   if (opt.focusTitle) setTimeout(() => Ed.title?.focus(), isMobile() ? 330 : 40);
+}
+/* celular: a nota abre "crescendo" a partir do cartão tocado (recorte animado), e fecha voltando para ele */
+function cardOrigin(id) {
+  const pane = $('#editor'), card = $(`#list .note-item[data-id="${id}"]`);
+  if (!pane || reduced()) { pane?.classList.remove('from-card'); return; }
+  if (!card) { pane.classList.remove('from-card'); return; }
+  const r = card.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  pane.style.setProperty('--ct', Math.max(0, r.top) + 'px'); pane.style.setProperty('--cl', Math.max(0, r.left) + 'px');
+  pane.style.setProperty('--cr', Math.max(0, W - r.right) + 'px'); pane.style.setProperty('--cb', Math.max(0, H - r.bottom) + 'px');
+  pane.classList.add('from-card');
 }
 function closeNote({ fromPop = false, keepList = false } = {}) {
   saveDebounced.flush();
@@ -1526,8 +1610,9 @@ function closeNote({ fromPop = false, keepList = false } = {}) {
   const finish = () => { S.open = null; renderEditor(); discardIfEmpty(id); if (!keepList) renderList({ animate: true }); };
   if (isMobile() && document.body.classList.contains('note-open')) {
     document.activeElement?.blur?.();
+    cardOrigin(id);
     document.body.classList.add('note-closing'); document.body.classList.remove('note-open');
-    setTimeout(() => { document.body.classList.remove('note-closing'); finish(); }, reduced() ? 0 : 300);
+    setTimeout(() => { document.body.classList.remove('note-closing'); finish(); }, reduced() ? 0 : 320);
     if (!fromPop && history.state?.note) history.back();
   } else finish();
 }
@@ -2794,6 +2879,9 @@ function bindUI() {
   $('#scrim').onclick = closeDrawer;
   $('#btn-new').onclick = () => A.newNote();
   $('#fab').onclick = () => A.newNote();
+  $('#dock-new').onclick = () => A.newNote();
+  $('#dock-menu').onclick = openDrawer;
+  $('#dock-search').onclick = () => { $('#list').scrollTo({ top: 0, behavior: 'smooth' }); $('#search').focus(); };
   $('#btn-new-folder').onclick = () => A.newFolder(null);
   $('#btn-settings').onclick = openSettings;
   $('#sync-chip').onclick = onSyncChip;
