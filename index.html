@@ -634,6 +634,12 @@ body.resizing .listpane,body.resizing .sidebar,body.resizing .editorpane{transit
 
 @media (min-width:861px){.editorpane{background:color-mix(in srgb,var(--pane) 84%,transparent)}}
 
+/* linha que mostra onde a nota vai entrar ao arrastar (ordem personalizada) */
+.drop-line{position:absolute;left:16px;right:16px;height:3px;border-radius:2px;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);
+  opacity:0;pointer-events:none;z-index:4;transition:top 220ms var(--spring),opacity var(--dur-fast)}
+.drop-line.on{opacity:1}
+.drop-line::before{content:"";position:absolute;left:-5px;top:-3px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+
 </style>
 </head>
 <body>
@@ -991,7 +997,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -1186,6 +1192,7 @@ const Store = {
     for (const n of await DB.all('notes')) S.notes.set(n.id, n);
   },
   touch(r) { r.rev = (r.rev || 0) + 1; r.updatedAt = now(); r.dirty = true; return r; },
+  touchMeta(r) { r.rev = (r.rev || 0) + 1; r.dirty = true; return r; },   // ordem/fixar: não muda "Editada em"
   async put(r) {
     (r.type === 'folder' ? S.folders : S.notes).set(r.id, r);
     await DB.put(r.type === 'folder' ? 'folders' : 'notes', r.id, r);
@@ -1350,9 +1357,26 @@ const A = {
     const ids = [...S.notes.values()].filter(n => n.deleted && !n.purged).map(n => n.id);
     if (ids.length) await this.purgeNotes(ids);
   },
+  /* arrastar na lista: põe as notas antes de beforeId (ou no fim do grupo) e renumera o grupo (fixadas ou não) */
+  async reorderNotes(ids, beforeId) {
+    const list = visibleNotes(), pinned = !!S.notes.get(ids[0])?.pinned;
+    const group = list.filter(n => !!n.pinned === pinned), moving = group.filter(n => ids.includes(n.id));
+    const rest = group.filter(n => !ids.includes(n.id));
+    let at = beforeId ? rest.findIndex(n => n.id === beforeId) : rest.length; if (at < 0) at = rest.length;
+    const seq = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+    const recs = [];
+    seq.forEach((n, i) => { const o = i * 1024; if (n.order !== o) { n.order = o; Store.touchMeta(n); recs.push(n); } });
+    const switched = S.sort !== 'custom';
+    if (switched) { S.sort = 'custom'; Prefs.set('sort', 'custom'); }
+    if (recs.length) await Store.putMany(recs);
+    clearSelection(); renderList({ animate: true });
+    for (const id of ids) $(`#list .note-item[data-id="${id}"]`)?.animate?.([{ boxShadow: '0 0 0 2px var(--accent)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: EASE });
+    if (switched) toast('Ordem personalizada ativada — arraste as notas para organizar');
+  },
   async pinNotes(ids, val) {
     const recs = [];
-    for (const id of ids) { const n = S.notes.get(id); if (!n || !!n.pinned === val) continue; n.pinned = val; Store.touch(n); recs.push(n); }
+    let top = Math.min(0, ...liveNotes().filter(n => !!n.pinned === val).map(orderKey));
+    for (const id of ids) { const n = S.notes.get(id); if (!n || !!n.pinned === val) continue; n.pinned = val; n.order = (top -= 1024); Store.touchMeta(n); recs.push(n); }
     clearSelection();
     if (!recs.length) return;
     await Store.putMany(recs); renderList({ animate: true });
@@ -1420,6 +1444,8 @@ function flashRow(fid) {
   });
 }
 
+/* ordem personalizada: número menor = mais acima. Nota sem ordem definida (nova) fica no topo, pela data de criação. */
+const orderKey = n => (typeof n.order === 'number' ? n.order : -n.createdAt);
 /* ---------------- renderização: lista ---------------- */
 function visibleNotes() {
   const q = norm(S.search.trim());
@@ -1430,7 +1456,8 @@ function visibleNotes() {
   else arr = liveNotes().filter(n => n.folderId === S.view);
   const by = S.sort;
   return arr.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (
-    by === 'title' ? displayTitle(a).localeCompare(displayTitle(b), 'pt-BR', { sensitivity: 'base', numeric: true })
+    by === 'custom' ? orderKey(a) - orderKey(b)
+      : by === 'title' ? displayTitle(a).localeCompare(displayTitle(b), 'pt-BR', { sensitivity: 'base', numeric: true })
       : by === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt));
 }
 function highlight(text, q) {
@@ -2260,7 +2287,8 @@ function sortMenu(anchor) {
   popMenu(anchor, [
     { label: 'Data de modificação', onClick: () => set('updated'), checked: S.sort === 'updated' },
     { label: 'Data de criação', onClick: () => set('created'), checked: S.sort === 'created' },
-    { label: 'Título (A–Z)', onClick: () => set('title'), checked: S.sort === 'title' }]);
+    { label: 'Título (A–Z)', onClick: () => set('title'), checked: S.sort === 'title' },
+    { label: 'Personalizada (arrastar)', onClick: () => { set('custom'); toast('Arraste as notas com o mouse para organizar'); }, checked: S.sort === 'custom' }]);
 }
 
 /* ---------------- arrastar e soltar ---------------- */
@@ -2334,7 +2362,30 @@ const Drag = {
     if (fid === '__root') return true;
     return fid !== this.d.ids[0] && !descendants(this.d.ids[0]).includes(fid);
   },
+  canReorder() {
+    if (this.d?.kind !== 'notes' || S.view === 'trash' || S.search.trim()) return false;
+    const p = this.d.ids.map(id => !!S.notes.get(id)?.pinned);
+    return p.every(v => v === p[0]);
+  },
+  /* linha laranja mostrando onde a nota vai entrar; só dentro do mesmo grupo (fixadas / não fixadas) */
+  hitList(x, y) {
+    const list = $('#list'), lr = list.getBoundingClientRect();
+    const line = () => this.d.line || (this.d.line = list.appendChild(h('div', { class: 'drop-line' })));
+    if (!this.canReorder() || x < lr.left || x > lr.right || y < lr.top || y > lr.bottom) { this.d.line?.classList.remove('on'); this.d.reorder = null; return false; }
+    if (y < lr.top + 48) list.scrollBy(0, -14); else if (y > lr.bottom - 48) list.scrollBy(0, 14);
+    const pinned = !!S.notes.get(this.d.ids[0]).pinned;
+    const cards = $$('#list .note-item').filter(el => !this.d.ids.includes(el.dataset.id) && !!S.notes.get(el.dataset.id)?.pinned === pinned);
+    if (!cards.length) { this.d.line?.classList.remove('on'); this.d.reorder = null; return false; }
+    let before = null;
+    for (const el of cards) { const r = el.getBoundingClientRect(); if (y < r.top + r.height / 2) { before = el; break; } }
+    const ref = before || cards[cards.length - 1];
+    const top = before ? ref.offsetTop - 6 : ref.offsetTop + ref.offsetHeight + 4;
+    const l = line(); l.style.top = top + 'px'; l.classList.add('on');
+    this.d.reorder = { beforeId: before ? before.dataset.id : null };
+    return true;
+  },
   hit(x, y) {
+    if (this.d.kind === 'notes' && this.hitList(x, y)) { this.d.target?.classList.remove('drop-hover'); clearTimeout(this.d.hoverTimer); this.d.target = null; return; }
     const el = document.elementFromPoint(x, y)?.closest('[data-drop-folder]');
     const t = this.valid(el) ? el : null;
     if (t === this.d.target) return;
@@ -2348,7 +2399,7 @@ const Drag = {
   cleanup() {
     document.body.classList.remove('dragging-any');
     $$('.is-dragging').forEach(el => el.classList.remove('is-dragging'));
-    if (this.d) { clearTimeout(this.d.hoverTimer); this.d.target?.classList.remove('drop-hover'); }
+    if (this.d) { clearTimeout(this.d.hoverTimer); this.d.target?.classList.remove('drop-hover'); this.d.line?.remove(); }
   },
   async up() {
     if (this.lpStart) { clearTimeout(this.lp); this.lpStart.el.classList.remove('pressing'); this.lpStart = null; }
@@ -2357,6 +2408,7 @@ const Drag = {
     if (!this.d) return;
     const d = this.d; this.cleanup(); this.d = null; this.p = null;
     this.suppressClick = true; setTimeout(() => { this.suppressClick = false; }, 60);
+    if (d.reorder) { d.ghost.remove(); await A.reorderNotes(d.ids, d.reorder.beforeId); return; }
     const t = d.target;
     if (!t) { flyGhost(d.ghost, d.from.left, d.from.top, 1); return; }
     const fid = t.dataset.dropFolder, r = t.getBoundingClientRect();
@@ -2550,7 +2602,7 @@ const Drive = {
 
 /* ---------------- sincronização ---------------- */
 const sameRec = (a, b) => a.type === 'note'
-  ? (a.title || '') === (b.title || '') && (a.html || '') === (b.html || '') && (a.folderId || null) === (b.folderId || null) && !!a.deleted === !!b.deleted && !!a.pinned === !!b.pinned && !!a.purged === !!b.purged && !!a.conflict === !!b.conflict
+  ? (a.title || '') === (b.title || '') && (a.html || '') === (b.html || '') && (a.folderId || null) === (b.folderId || null) && !!a.deleted === !!b.deleted && !!a.pinned === !!b.pinned && (a.order ?? null) === (b.order ?? null) && !!a.purged === !!b.purged && !!a.conflict === !!b.conflict
   : a.name === b.name && (a.parentId || null) === (b.parentId || null) && (a.color || null) === (b.color || null) && !!a.deleted === !!b.deleted;
 
 /* Junta o que está no aparelho com o que está no Drive, registro por registro.
