@@ -557,6 +557,15 @@ body.resizing .listpane,body.resizing .sidebar,body.resizing .editorpane{transit
 /* título com tamanho fixo: o A−/A+ mexe só no texto da nota */
 @media (max-width:860px){.ed-title{font-size:23px}}
 
+/* respiro entre as linhas da barra lateral: o fundo da pasta aberta e o do item sob o mouse não se encostam */
+.side-scroll .row{min-height:38px;margin:3px 0}
+.side-scroll .row.active,.side-scroll .row.active:hover{background:var(--row-active,var(--surface))}
+:root[data-theme="dark"]{--row-active:#2a2a31}
+@media (prefers-color-scheme:dark){:root[data-theme="auto"]{--row-active:#2a2a31}}
+:root[data-theme="dark"] .side-scroll .row:not(.active):hover{background:rgba(255,255,255,.035)}
+@media (prefers-color-scheme:dark){:root[data-theme="auto"] .side-scroll .row:not(.active):hover{background:rgba(255,255,255,.035)}}
+@media (pointer:coarse){.side-scroll .row{min-height:42px}}
+
 </style>
 </head>
 <body>
@@ -909,7 +918,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.12';
+const APP_VERSION = '1.13';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
