@@ -997,7 +997,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -1631,10 +1631,16 @@ function cardOrigin(id) {
   pane.style.setProperty('--cr', Math.max(0, W - r.right) + 'px'); pane.style.setProperty('--cb', Math.max(0, H - r.bottom) + 'px');
   pane.classList.add('from-card');
 }
+let closingNote = false;
 function closeNote({ fromPop = false, keepList = false } = {}) {
   saveDebounced.flush();
   const id = S.open;
-  const finish = () => { S.open = null; renderEditor(); discardIfEmpty(id); if (!keepList) renderList({ animate: true }); };
+  closingNote = true;
+  const finish = () => {
+    closingNote = false; S.open = null;
+    document.body.classList.remove('note-open');   // garantia: nunca deixar o editor vazio preso na tela do celular
+    renderEditor(); discardIfEmpty(id); if (!keepList) renderList({ animate: true });
+  };
   if (isMobile() && document.body.classList.contains('note-open')) {
     document.activeElement?.blur?.();
     cardOrigin(id);
@@ -2999,7 +3005,8 @@ function bindUI() {
   });
   window.addEventListener('pagehide', () => saveDebounced.flush());
   window.addEventListener('resize', debounce(() => {
-    if (isMobile() && S.open && !document.body.classList.contains('note-open')) document.body.classList.add('note-open');
+    // (o teclado fechando ao voltar também dispara "resize": não reabrir a nota que está fechando)
+    if (isMobile() && S.open && !closingNote && !document.body.classList.contains('note-open')) document.body.classList.add('note-open');
     if (!isMobile()) closeDrawer();
   }, 150));
   // arrastar arquivos .docx direto na janela também importa
