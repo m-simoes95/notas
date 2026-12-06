@@ -997,7 +997,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -2308,6 +2308,8 @@ const Drag = {
     window.addEventListener('pointermove', e => this.move(e), { passive: false });
     window.addEventListener('pointerup', e => this.up(e));
     window.addEventListener('pointercancel', () => this.cancel());
+    // celular: depois do "segurar", o dedo arrasta a nota em vez de rolar a lista
+    document.addEventListener('touchmove', e => { if ((this.p?.touch || this.d?.touch) && e.cancelable) e.preventDefault(); }, { passive: false });
     window.addEventListener('blur', () => this.cancel());
   },
   downNote(e) {
@@ -2317,10 +2319,13 @@ const Drag = {
       this.lpStart = { x: e.clientX, y: e.clientY, el: it };
       it.classList.add('pressing');
       this.lp = setTimeout(() => {
+        const st = this.lpStart;
         it.classList.remove('pressing'); this.lpStart = null;
         navigator.vibrate?.(12);
         if (!S.sel.has(id)) toggleSel(id);
         this.suppressClick = true;
+        // continua segurando: dá para arrastar para reordenar (a lista para de rolar enquanto isso)
+        this.p = { kind: 'notes', id, x0: st.x, y0: st.y, el: it, touch: true };
       }, 450);
       return;
     }
@@ -2353,7 +2358,8 @@ const Drag = {
     }
     const ghost = h('div', { class: 'drag-ghost' }, ic, h('span', {}, label), ids.length > 1 ? h('span', { class: 'badge' }, String(ids.length)) : null);
     document.body.append(ghost);
-    this.d = { kind: p.kind, ids, ghost, target: null, x: e.clientX, y: e.clientY, from: p.el.getBoundingClientRect() };
+    this.d = { kind: p.kind, ids, ghost, target: null, x: e.clientX, y: e.clientY, from: p.el.getBoundingClientRect(), touch: !!p.touch };
+    if (p.touch) navigator.vibrate?.(8);
     document.body.classList.add('dragging-any');
     getSelection()?.removeAllRanges();
     this.place();
